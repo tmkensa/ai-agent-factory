@@ -46,7 +46,7 @@ def validate_dynamic(s,rid):
             require(e.get("inputs")=={n:active[n] for n in graph[node]},"Dynamic input artifact mismatch")
             if e["status"]=="ok":
                 key=str(i); require(key in artifacts,"Missing artifact")
-                value=validate_artifact(node,artifacts[key],task,plan)
+                value=validate_artifact(node,artifacts[key],task,plan,artifacts[str(active["executor"])]["draft"] if node in GATES else None)
                 require(e.get("output_digest")==digest(value),"Artifact digest mismatch")
                 active[node]=i; seen.add(key)
             else:
@@ -131,7 +131,7 @@ class DynamicEngine:
                             if self.backend.name=="demo" and kind=="specialist":
                                 value={"text":"Synthetic specialist fixture; not evidence of execution."}; metrics={"model":"none","input_tokens":None,"output_tokens":None}
                             else: value,metrics=self.backend.call(kind,payload)
-                            value=validate_artifact(n,value,s["task"],plan)
+                            value=validate_artifact(n,value,s["task"],plan,artifacts[str(active["executor"])]["draft"] if n in GATES else None)
                             return value,{"status":"ok",**metrics,"started_at":stamp,"ended_at":now(),"seconds":round(time.monotonic()-start,4)}
                         except Exception as exc:
                             return None,{"status":"failed","error":type(exc).__name__,"error_code":error_code(exc),**metrics,"started_at":stamp,"ended_at":now(),"seconds":round(time.monotonic()-start,4)}
@@ -153,7 +153,7 @@ class DynamicEngine:
             while True:
                 for layer in plan["layers"]:
                     if not run_layer(layer): return self.report(s)
-                review=review_record(s["round"],active,artifacts,plan); s["reviews"].append(review); s["gate"]=review["gate"]
+                review=review_record(s["round"],active,artifacts,plan,s["task"]); s["reviews"].append(review); s["gate"]=review["gate"]
                 if review["gate"]["passed"]:
                     s.update(status="DEMO_COMPLETE" if self.backend.name=="demo" else "PENDING_APPROVAL",draft_digest=digest(artifacts[str(active["executor"])]))
                     self.store.save(s); return self.report(s)
