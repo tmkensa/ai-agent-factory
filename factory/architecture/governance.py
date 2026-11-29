@@ -65,6 +65,10 @@ def evidence_gaps(check, criterion_id, task, draft):
         if len(suffix)<6:
             gaps.append(rid+": marker has no substantive value")
             continue
+        for field in requirement.get("required_fields",[]):
+            match=re.search(re.escape(field)+r"\s*[:：=]\s*([^|]+)",line)
+            if not match or len(match.group(1).strip())<4:
+                gaps.append(rid+": required field missing or empty ("+field+")")
         quote=evidence.get(rid,"")
         if not isinstance(quote,str) or len(quote.strip())<len(marker)+5 or marker not in quote or quote not in line:
             gaps.append(rid+": no exact quotation from its marked draft line")
