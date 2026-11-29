@@ -93,7 +93,7 @@ class Router:
         if role=="specialist" and rubric and "criterion_ids" in payload.get("specialist",{}):
             assigned=set(payload["specialist"]["criterion_ids"])
             required=[item for item in rubric if item["criterion_id"] in assigned]
-            lines=[req["marker"]+" — "+req["description"] for item in required for req in item["requirements"]]
+            lines=[{"marker":req["marker"],"description":req["description"],"required_fields":req.get("required_fields",[])} for item in required for req in item["requirements"]]
             system += " Follow the operator-authored rubric for your assigned criteria only. Include every assigned marker exactly once on its own line with concrete draft content after it; do not omit or rename markers. For every required_fields label, write the literal label followed by a colon and a non-empty value on that same line; separate fields with |. Distinguish proposed steps from evidence and mark unexecuted work NOT_RUN. Required markers and descriptions: "+json.dumps(lines,ensure_ascii=False)
         if rubric_mode:
             rubric_text=[{"criterion_id":item["criterion_id"],"requirements":[{"id":req["id"],"marker":req["marker"],"description":req["description"],"required_fields":req.get("required_fields",[])} for req in item["requirements"]]} for item in rubric]
