@@ -12,5 +12,97 @@
       "id": "policy",
       "text": "سياسة هذا المثال الافتراضي تشترط خطة نسخ احتياطي قابلة للتحقق والاستعادة، وخطة اختبارات موثقة قبل النشر، وموافقة صريحة من مالك التطبيق قبل أي نشر. لا توجد أدلة تنفيذ أو تفاصيل بنية فعلية."
     }
+  ],
+  "review_rubric": [
+    {
+      "criterion_id": 0,
+      "requirements": [
+        {
+          "id": "scope",
+          "marker": "[BACKUP_SCOPE]",
+          "description": "تحديد نطاق النسخ: قاعدة البيانات وملفات التطبيق ومجلد storage والملفات المرفوعة، مع تمييز ما يشمله النسخ وما لا يشمله."
+        },
+        {
+          "id": "method_destination",
+          "marker": "[BACKUP_METHOD_DEST]",
+          "description": "تحديد طريقة النسخ ومحفزه أو تكراره والوجهة المنفصلة عن الخادم أو بيئة الإنتاج؛ استخدم غير معلوم أو [تُستكمل] لما لا تتوفر بياناته."
+        },
+        {
+          "id": "protection_retention",
+          "marker": "[BACKUP_PROTECTION]",
+          "description": "تحديد التشفير وصلاحيات الوصول وحماية مفاتيح التشفير وسياسة مدة الاحتفاظ والحذف."
+        },
+        {
+          "id": "integrity_restore",
+          "marker": "[BACKUP_RESTORE]",
+          "description": "تحديد فحص سلامة النسخة وخطوات استعادة تجريبية والتحقق من قاعدة البيانات والملفات دون الادعاء بالتنفيذ."
+        },
+        {
+          "id": "evidence_owner_status",
+          "marker": "[BACKUP_EVIDENCE]",
+          "description": "تحديد الدليل المتوقع مثل سجل النسخ أو manifest أو checksum أو تقرير الاستعادة، والمسؤول، والحالة NOT_RUN عند عدم وجود دليل تنفيذ."
+        }
+      ]
+    },
+    {
+      "criterion_id": 1,
+      "requirements": [
+        {
+          "id": "unit_feature",
+          "marker": "[TEST_UNIT_FEATURE]",
+          "description": "حالات Unit وFeature، والإجراء المقترح، والنتيجة المتوقعة، والدليل، والمسؤول، والحالة."
+        },
+        {
+          "id": "access_workflows",
+          "marker": "[TEST_ACCESS_WORKFLOW]",
+          "description": "اختبارات الصلاحيات والأدوار ومسارات العمل الأساسية مع حالات السماح والرفض والنتيجة المتوقعة."
+        },
+        {
+          "id": "migrations",
+          "marker": "[TEST_MIGRATIONS]",
+          "description": "اختبارات الترحيلات وتوافقها وأثرها على البيانات وخطة rollback أو restore مع الأدلة المتوقعة."
+        },
+        {
+          "id": "integrations_smoke",
+          "marker": "[TEST_INTEGRATION_SMOKE]",
+          "description": "اختبارات التكاملات وحالات الفشل وفحوص Smoke في بيئة staging أو pre-production قبل الإنتاج."
+        },
+        {
+          "id": "evidence_status",
+          "marker": "[TEST_EVIDENCE]",
+          "description": "الأوامر المقترحة ليست دليلاً؛ حدد السجلات والتقارير والمالك والحالة NOT_RUN إلا إذا توفر سجل تنفيذ فعلي."
+        }
+      ]
+    },
+    {
+      "criterion_id": 2,
+      "requirements": [
+        {
+          "id": "approval_record",
+          "marker": "[APPROVAL_RECORD]",
+          "description": "سجل الموافقة يتضمن اسم المعتمد وصفته ووقت الموافقة والقرار والشروط."
+        },
+        {
+          "id": "release_target",
+          "marker": "[APPROVAL_TARGET]",
+          "description": "تحديد التطبيق وإصدار أو commit محدد والبيئة المستهدفة."
+        },
+        {
+          "id": "stop_triggers",
+          "marker": "[ROLLBACK_TRIGGERS]",
+          "description": "شروط إيقاف النشر ومحفزات الرجوع الواضحة والقابلة للتحقق."
+        },
+        {
+          "id": "rollback_steps",
+          "marker": "[ROLLBACK_STEPS]",
+          "description": "خطوات رجوع مرتبة ومسؤول كل خطوة والتحقق بعد الرجوع والاتصالات المطلوبة."
+        },
+        {
+          "id": "migration_safety",
+          "marker": "[MIGRATION_SAFETY]",
+          "description": "توافق ترحيلات قاعدة البيانات وخطة معالجة الترحيلات غير القابلة للعكس ونسخة البيانات قبل التغيير."
+        }
+      ]
+    }
   ]
 }
