@@ -159,4 +159,26 @@ class PlatformTests(unittest.TestCase):
         self.assertIn("do not copy or paraphrase",prompts["evaluator"].lower())
         self.assertIn("document completeness from release readiness",prompts["evaluator"].lower())
 
+    def test_dynamic_rubric_review_prompt_and_schema(self):
+        task=TASK|{"criteria":["Backup"],"review_rubric":[
+            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Database, application files, storage and uploads"}]}
+        ]}
+        review={"checks":[{"id":0,"passed":False,"reason":"Missing coverage.",
+                           "evidence":[{"requirement_id":"scope","quote":""}]}],
+                "critical":[],"feedback":"Add the missing details."}
+        response={"done":True,"message":{"content":json.dumps(review)}}
+        payload={"task":task,"review_contract":"evidence-v1",
+                 "dependencies":{"executor":{"draft":"[BACKUP_SCOPE] Database and storage are included."}}}
+        for role in ("security","tester","evaluator"):
+            with self.subTest(role=role),patch("factory.platform.providers.request",return_value=response) as call:
+                Router("ollama/local").call(role,payload)
+                data=call.call_args.args[2]
+                prompt=data["messages"][0]["content"]
+                schema=data["format"]
+                self.assertIn("[BACKUP_SCOPE]",prompt)
+                self.assertIn("exact marker ID",prompt)
+                self.assertIn("verbatim quote",prompt)
+                self.assertIn("evidence",schema["properties"]["checks"]["items"]["properties"])
+                self.assertIn("requirement_id",schema["properties"]["checks"]["items"]["properties"]["evidence"]["items"]["properties"])
+
 if __name__=="__main__": unittest.main()
