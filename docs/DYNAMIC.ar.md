@@ -18,7 +18,7 @@
 هذا المثال يختبر إعداد قائمة تحقق فعلية بدل إنتاج شرح عام. شغّل الأمر التالي من جذر المستودع في PowerShell بعد التأكد من وجود متغير `GEMINI_API_KEY` في الجلسة الحالية:
 
 ```powershell
-python -m factory.platform --project v05-hybrid-laravel --route ollama/qwen2.5-coder:3b --role-route security=gemini/gemini-3.1-flash-lite --role-route tester=gemini/gemini-3.1-flash-lite --role-route evaluator=gemini/gemini-3.1-flash-lite --allow-cloud --output-retries 2 run examples/architecture.ar.json --team examples/team-checklist.json --workers 2 --calls 24
+python -m factory.platform --project v05-hybrid-rubric --route ollama/qwen2.5-coder:3b --role-route security=gemini/gemini-3.1-flash-lite --role-route tester=gemini/gemini-3.1-flash-lite --role-route evaluator=gemini/gemini-3.1-flash-lite --allow-cloud --output-retries 2 run examples/architecture.ar.json --team examples/team-checklist.json --workers 2 --calls 24
 ```
 
 المتخصصون الثلاثة والمنفذ يستخدمون Ollama افتراضياً، بينما تذهب مراجعات الأمن والاختبارات والتقييم إلى Gemini. يتطلب `--allow-cloud` موافقة صريحة على إرسال المهمة ومسودات المتخصصين ومسودة المنفذ وسياق المراجعة إلى Gemini؛ لا تستخدم بيانات عملاء أو أسراراً ولا تحفظ المفتاح في ملفات المشروع.
