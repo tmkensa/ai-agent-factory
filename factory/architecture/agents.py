@@ -74,14 +74,22 @@ def validate_task(raw):
             seen_ids = set()
             checked = []
             for requirement in requirements:
-                require(isinstance(requirement, dict) and set(requirement) == {"id", "marker", "description"}, "Invalid rubric requirement")
+                require(isinstance(requirement, dict) and set(requirement) in ({"id", "marker", "description"}, {"id", "marker", "description", "required_fields"}), "Invalid rubric requirement")
                 rid = requirement["id"]
                 marker = requirement["marker"]
                 require(isinstance(rid, str) and re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", rid) and rid not in seen_ids, "Invalid or duplicate rubric requirement ID")
                 require(isinstance(marker, str) and re.fullmatch(r"\[[A-Z][A-Z0-9_]{2,50}\]", marker) and marker not in marker_ids, "Invalid or duplicate rubric marker")
                 description = clean_text(requirement["description"], 500)
+                fields = requirement.get("required_fields", [])
+                require(isinstance(fields, list) and len(fields) <= 8, "Invalid rubric required fields")
+                checked_fields = []
+                for field in fields:
+                    require(isinstance(field, str) and re.fullmatch(r"[^:：|]{2,40}", field.strip()), "Invalid rubric field label")
+                    label = clean_text(field, 40)
+                    require(label not in checked_fields, "Duplicate rubric field label")
+                    checked_fields.append(label)
                 seen_ids.add(rid); marker_ids.add(marker)
-                checked.append({"id": rid, "marker": marker, "description": description})
+                checked.append({"id": rid, "marker": marker, "description": description, "required_fields": checked_fields})
             total_requirements += len(checked)
             validated.append({"criterion_id": index, "requirements": checked})
         require(total_requirements <= 24, "Review rubric is too large")
