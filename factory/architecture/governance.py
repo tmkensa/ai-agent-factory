@@ -46,14 +46,45 @@ def validate(role, value, task):
     enforce_text(canonical(value))
     return value
 
-def gate(outputs):
+def evidence_gaps(check, criterion_id, task, draft):
+    """Require one unique, exact draft quotation tied to every operator-authored marker."""
+    rubric=task.get("review_rubric") if isinstance(task,dict) else None
+    if not rubric:
+        return []
+    requirements=rubric[criterion_id]["requirements"]
+    evidence={item["requirement_id"]:item["quote"] for item in check.get("evidence",[]) if isinstance(item,dict) and isinstance(item.get("requirement_id"),str)}
+    gaps=[]
+    for requirement in requirements:
+        rid=requirement["id"]; marker=requirement["marker"]
+        lines=[line.strip() for line in draft.splitlines() if marker in line]
+        if draft.count(marker)!=1 or len(lines)!=1:
+            gaps.append(rid+": marker missing or repeated")
+            continue
+        line=lines[0]
+        suffix=line.split(marker,1)[1].strip().lstrip(":：-—– ").strip()
+        if len(suffix)<6:
+            gaps.append(rid+": marker has no substantive value")
+            continue
+        quote=evidence.get(rid,"")
+        if not isinstance(quote,str) or len(quote.strip())<len(marker)+5 or marker not in quote or quote not in line:
+            gaps.append(rid+": no exact quotation from its marked draft line")
+    return gaps
+
+
+def gate(outputs, task=None, draft=None):
     reviews=[outputs[r] for r in ("security","tester","evaluator")]
-    failures=[]
+    failures=[]; effective=[]
     for name,review in zip(("security","tester","evaluator"),reviews):
         failures += [{"role":name,"issue":x} for x in review["critical"]]
-        failures += [{"role":name,"issue":f"Criterion {c['id']}: {c['reason']}"} for c in review["checks"] if not c["passed"]]
-    checks=[c for r in reviews for c in r["checks"]]
-    score=round(100*sum(c["passed"] for c in checks)/len(checks))
+        for check in review["checks"]:
+            gaps=evidence_gaps(check,check["id"],task,draft) if task is not None and draft is not None else []
+            passed=check["passed"] and not gaps
+            effective.append(passed)
+            if not check["passed"]:
+                failures.append({"role":name,"issue":f"Criterion {check['id']}: {check['reason']}"})
+            if gaps:
+                failures.append({"role":name,"issue":f"Criterion {check['id']}: evidence incomplete ({'; '.join(gaps)})"})
+    score=round(100*sum(effective)/len(effective))
     return {"passed":not failures,"score":score,"failures":failures}
 
 class Budget:
