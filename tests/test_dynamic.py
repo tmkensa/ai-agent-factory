@@ -281,3 +281,13 @@ class DynamicTests(unittest.TestCase):
         result=engine.execute(rid)
         self.assertEqual((result["status"],result["gate"]["score"]),("PENDING_APPROVAL",100))
         self.assertEqual(engine.execute(rid),result)
+
+    def test_laravel_example_rubric_and_team_are_valid(self):
+        task=validate_task(json.loads(Path("examples/architecture.ar.json").read_text(encoding="utf-8")))
+        team=json.loads(Path("examples/team-checklist.json").read_text(encoding="utf-8"))
+        plan=make_plan(task,team,workers=2)
+        markers=[req["marker"] for item in task["review_rubric"] for req in item["requirements"]]
+        self.assertEqual(len(markers),15)
+        self.assertEqual(len(markers),len(set(markers)))
+        self.assertEqual(plan["owners"],["backup","tests","approval"])
+
