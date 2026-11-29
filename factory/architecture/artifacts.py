@@ -6,11 +6,43 @@ from .team import GATES, descendants
 MAX_ARTIFACT_BYTES=64_000
 MAX_CONTEXT_BYTES=320_000
 
-def validate_artifact(node, value, task, plan):
+def validate_dynamic_review(value, task):
+    """Validate rubric-aware reviewer shape; evidence quality is evaluated by the deterministic gate."""
+    require(isinstance(value,dict) and set(value)=={"checks","critical","feedback"},"Invalid review")
+    checks=value["checks"]; count=len(task["criteria"])
+    require(isinstance(checks,list) and len(checks)==count,"Missing review checks")
+    rubric=task["review_rubric"]; seen=set()
+    for check in checks:
+        require(isinstance(check,dict) and set(check)=={"id","passed","reason","evidence"},"Invalid rubric review check")
+        cid=check["id"]
+        require(type(cid) is int and 0<=cid<count and cid not in seen and type(check["passed"]) is bool,"Invalid review id or pass flag")
+        seen.add(cid); clean_text(check["reason"],2000)
+        allowed={item["id"] for item in rubric[cid]["requirements"]}
+        evidence=check["evidence"]
+        require(isinstance(evidence,list) and len(evidence)<=12,"Invalid review evidence list")
+        evidence_ids=set()
+        for item in evidence:
+            require(isinstance(item,dict) and set(item)=={"requirement_id","quote"},"Invalid review evidence item")
+            rid=item["requirement_id"]; quote=item["quote"]
+            require(isinstance(rid,str) and rid in allowed and rid not in evidence_ids,"Unknown or duplicate evidence requirement")
+            require(isinstance(quote,str) and len(quote)<=500,"Invalid evidence quotation")
+            if quote: clean_text(quote,500)
+            evidence_ids.add(rid)
+    critical=value["critical"]
+    require(isinstance(critical,list) and len(critical)<=10,"Invalid critical list")
+    for issue in critical: clean_text(issue,2000)
+    clean_text(value["feedback"],4000)
+    enforce_text(canonical(value))
+    return value
+
+
+def validate_artifact(node, value, task, plan, draft=None):
     kind=plan["registry"][node]["kind"]
     if kind=="specialist":
         require(isinstance(value,dict) and set(value)=={"text"},"Invalid specialist output")
         clean_text(value["text"],3000)
+    elif kind in GATES and task.get("review_rubric"):
+        validate_dynamic_review(value,task)
     else:
         validate(kind,value,task)
     packed=enforce_text(canonical(value))
@@ -20,16 +52,23 @@ def validate_artifact(node, value, task, plan):
 def output_map(active, artifacts):
     return {n:artifacts[str(i)] for n,i in active.items()}
 
-def review_record(round_no, active, artifacts, plan):
+def review_record(round_no, active, artifacts, plan, task=None):
     outputs=output_map(active,artifacts)
-    verdict=gate(outputs)
+    draft=outputs["executor"]["draft"]
+    verdict=gate(outputs,task,draft)
     details=[]; roots=set()
     for role in GATES:
         review=outputs[role]
         for c in review["checks"]:
-            if not c["passed"]:
+            gaps=[]
+            if task is not None and task.get("review_rubric"):
+                from .governance import evidence_gaps
+                gaps=evidence_gaps(c,c["id"],task,draft)
+            if not c["passed"] or gaps:
                 owner=plan["owners"][c["id"]]; roots.add(owner)
-                details.append({"reviewer":role,"criterion":c["id"],"owner":owner,"reason":c["reason"]})
+                reason=c["reason"]
+                if gaps: reason += " | evidence gaps: " + "; ".join(gaps)
+                details.append({"reviewer":role,"criterion":c["id"],"owner":owner,"reason":reason})
         for issue in review["critical"]:
             # Free-text issues cannot grant a model authority to reroute an arbitrary agent.
             roots.add("executor")
@@ -45,6 +84,8 @@ def make_payload(state,node,active,artifacts):
     plan=state["plan"]; role=plan["registry"][node]; task=state["task"]
     deps={n:active[n] for n in role["depends_on"]}
     payload={"task":task,"dependencies":output_map(deps,artifacts)}
+    if node in GATES and task.get("review_rubric"):
+        payload["review_contract"]="evidence-v1"
     if role["kind"]=="specialist":
         payload["specialist"]={"name":node,"job":role["job"],"criterion_ids":[i for i,n in enumerate(plan["owners"]) if n==node]}
     if node not in GATES and state["round"]>0:
