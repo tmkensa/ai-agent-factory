@@ -84,7 +84,7 @@ def validate_task(raw):
                 require(isinstance(fields, list) and len(fields) <= 8, "Invalid rubric required fields")
                 checked_fields = []
                 for field in fields:
-                    require(isinstance(field, str) and re.fullmatch(r"[^:：|]{2,40}", field.strip()), "Invalid rubric field label")
+                    require(isinstance(field, str) and re.fullmatch(r"[^\r\n:：|]{2,40}", field.strip()), "Invalid rubric field label")
                     label = clean_text(field, 40)
                     require(label not in checked_fields, "Duplicate rubric field label")
                     checked_fields.append(label)
