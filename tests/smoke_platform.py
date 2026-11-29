@@ -1,4 +1,4 @@
-""""End-to-end fixture checks; no external APIs, real model inference or Docker."""
+"""End-to-end fixture checks; no external APIs, real model inference or Docker."""
 import json, sqlite3, tempfile, subprocess, sys, time, threading
 from contextlib import closing
 from pathlib import Path
