@@ -211,20 +211,20 @@ class DynamicTests(unittest.TestCase):
 
     def test_rubric_gate_requires_marked_exact_evidence(self):
         raw=TASK|{"review_rubric":[
-            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Backup scope"}]},
-            {"criterion_id":1,"requirements":[{"id":"cases","marker":"[TEST_CASES]","description":"Test cases"}]},
-            {"criterion_id":2,"requirements":[{"id":"record","marker":"[APPROVAL_RECORD]","description":"Approval record"}]}
+            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Backup scope","required_fields":["scope","evidence"]}]},
+            {"criterion_id":1,"requirements":[{"id":"cases","marker":"[TEST_CASES]","description":"Test cases","required_fields":["action","status"]}]},
+            {"criterion_id":2,"requirements":[{"id":"record","marker":"[APPROVAL_RECORD]","description":"Approval record","required_fields":["approver","decision"]}]}
         ]}
         task=validate_task(raw)
         lines=[
-            "[BACKUP_SCOPE] Database, application files, storage and uploads are included.",
-            "[TEST_CASES] Unit and feature test actions, expected results and evidence are listed; status NOT_RUN.",
-            "[APPROVAL_RECORD] Approver name, role, timestamp, commit, environment and decision are recorded."
+            "[BACKUP_SCOPE] scope: Database, application files, storage and uploads | evidence: backup manifest and checksum report.",
+            "[TEST_CASES] action: Unit and feature test actions with expected results and evidence | status: NOT_RUN.",
+            "[APPROVAL_RECORD] approver: Application owner name and role placeholder | decision: explicit approve or reject with conditions."
         ]
         draft="\n".join(lines)
-        def make_review():
+        def make_review(source_lines=lines):
             return {"checks":[
-                {"id":i,"passed":True,"reason":"The marked requirement is covered.","evidence":[{"requirement_id":req["id"],"quote":lines[i]}]}
+                {"id":i,"passed":True,"reason":"The marked requirement is covered.","evidence":[{"requirement_id":req["id"],"quote":source_lines[i]}]}
                 for i,req in enumerate([x["requirements"][0] for x in task["review_rubric"]])
             ],"critical":[],"feedback":"Independent fixture review."}
         good=make_review()
@@ -243,6 +243,15 @@ class DynamicTests(unittest.TestCase):
         result=gate(partial,task,draft)
         self.assertFalse(result["passed"])
         self.assertLess(result["score"],100)
+
+        incomplete_lines=lines.copy()
+        incomplete_lines[0]="[BACKUP_SCOPE] scope: Database, application files, storage and uploads | evidence: "
+        incomplete_draft="\n".join(incomplete_lines)
+        incomplete_review=make_review(incomplete_lines)
+        incomplete_outputs={"executor":{"draft":incomplete_draft},"security":incomplete_review,"tester":incomplete_review,"evaluator":incomplete_review}
+        incomplete_result=gate(incomplete_outputs,task,incomplete_draft)
+        self.assertFalse(incomplete_result["passed"])
+        self.assertTrue(any("required field missing or empty (evidence)" in x["issue"] for x in incomplete_result["failures"]))
 
         duplicate=raw|{"review_rubric":[
             raw["review_rubric"][0],
