@@ -29,7 +29,7 @@ Integration smoke additionally exercises the dynamic CLI over actual loopback HT
 The expanded Arabic task and criterion-owned team definition are designed to test checklist quality rather than a generic explanation.
 
 ```powershell
-python -m factory.platform --project v05-hybrid-laravel --route ollama/qwen2.5-coder:3b --role-route security=gemini/gemini-3.1-flash-lite --role-route tester=gemini/gemini-3.1-flash-lite --role-route evaluator=gemini/gemini-3.1-flash-lite --allow-cloud --output-retries 2 run examples/architecture.ar.json --team examples/team-checklist.json --workers 2 --calls 24
+python -m factory.platform --project v05-hybrid-rubric --route ollama/qwen2.5-coder:3b --role-route security=gemini/gemini-3.1-flash-lite --role-route tester=gemini/gemini-3.1-flash-lite --role-route evaluator=gemini/gemini-3.1-flash-lite --allow-cloud --output-retries 2 run examples/architecture.ar.json --team examples/team-checklist.json --workers 2 --calls 24
 ```
 
 The default route sends the three specialists and executor to Ollama; the mandatory security, tester and evaluator reviews go to Gemini. Set `GEMINI_API_KEY` in the current shell before running. `--allow-cloud` explicitly permits sending the task, specialist drafts, executor draft and review context to Gemini; use only synthetic/non-sensitive data and never put credentials in task files or the repository.
