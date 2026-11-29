@@ -161,7 +161,7 @@ class PlatformTests(unittest.TestCase):
 
     def test_dynamic_rubric_review_prompt_and_schema(self):
         task=TASK|{"criteria":["Backup"],"review_rubric":[
-            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Database, application files, storage and uploads"}]}
+            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Database, application files, storage and uploads","required_fields":["scope","evidence"]}]}
         ]}
         review={"checks":[{"id":0,"passed":False,"reason":"Missing coverage.",
                            "evidence":[{"requirement_id":"scope","quote":""}]}],
@@ -178,6 +178,8 @@ class PlatformTests(unittest.TestCase):
                 self.assertIn("[BACKUP_SCOPE]",prompt)
                 self.assertIn("exact marker ID",prompt)
                 self.assertIn("verbatim quote",prompt)
+                self.assertIn("non-empty value",prompt)
+                self.assertIn("required_fields",prompt)
                 self.assertIn("evidence",schema["properties"]["checks"]["items"]["properties"])
                 self.assertIn("requirement_id",schema["properties"]["checks"]["items"]["properties"]["evidence"]["items"]["properties"])
 
