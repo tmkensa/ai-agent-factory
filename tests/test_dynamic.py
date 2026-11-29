@@ -10,6 +10,8 @@ from unittest.mock import patch
 from factory.engine import FactoryError
 from factory.architecture.team import make_plan, descendants
 from factory.architecture.dynamic import DynamicEngine, validate_dynamic
+from factory.architecture.agents import validate_task
+from factory.architecture.governance import gate
 from factory.architecture.models import DemoBackend
 from factory.architecture.memory import Store
 from factory.platform.providers import Router
@@ -206,3 +208,76 @@ class DynamicTests(unittest.TestCase):
         with patch("factory.architecture.artifacts.MAX_CONTEXT_BYTES",10):
             with self.assertRaisesRegex(FactoryError,"Context byte limit"):
                 make_payload(s,"executor",{}, {})
+
+    def test_rubric_gate_requires_marked_exact_evidence(self):
+        raw=TASK|{"review_rubric":[
+            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Backup scope"}]},
+            {"criterion_id":1,"requirements":[{"id":"cases","marker":"[TEST_CASES]","description":"Test cases"}]},
+            {"criterion_id":2,"requirements":[{"id":"record","marker":"[APPROVAL_RECORD]","description":"Approval record"}]}
+        ]}
+        task=validate_task(raw)
+        lines=[
+            "[BACKUP_SCOPE] Database, application files, storage and uploads are included.",
+            "[TEST_CASES] Unit and feature test actions, expected results and evidence are listed; status NOT_RUN.",
+            "[APPROVAL_RECORD] Approver name, role, timestamp, commit, environment and decision are recorded."
+        ]
+        draft="\n".join(lines)
+        def make_review():
+            return {"checks":[
+                {"id":i,"passed":True,"reason":"The marked requirement is covered.","evidence":[{"requirement_id":req["id"],"quote":lines[i]}]}
+                for i,req in enumerate([x["requirements"][0] for x in task["review_rubric"]])
+            ],"critical":[],"feedback":"Independent fixture review."}
+        good=make_review()
+        outputs={"executor":{"draft":draft},"security":good,"tester":good,"evaluator":good}
+        self.assertEqual(gate(outputs,task,draft),{"passed":True,"score":100,"failures":[]})
+
+        shallow="- Backup\n- Tests\n- Approval"
+        blocked=gate(outputs,task,shallow)
+        self.assertFalse(blocked["passed"])
+        self.assertEqual(blocked["score"],0)
+        self.assertTrue(any("marker missing" in x["issue"] for x in blocked["failures"]))
+
+        missing=make_review()
+        missing["checks"][0]["evidence"]=[]
+        partial={"executor":{"draft":draft},"security":missing,"tester":good,"evaluator":good}
+        result=gate(partial,task,draft)
+        self.assertFalse(result["passed"])
+        self.assertLess(result["score"],100)
+
+        duplicate=raw|{"review_rubric":[
+            raw["review_rubric"][0],
+            raw["review_rubric"][1],
+            {"criterion_id":2,"requirements":[{"id":"record","marker":"[BACKUP_SCOPE]","description":"Duplicate marker"}]}
+        ]}
+        with self.assertRaises(FactoryError):
+            validate_task(duplicate)
+
+    def test_rubric_dynamic_checkpoint_replays_evidence_gate(self):
+        raw=TASK|{"review_rubric":[
+            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Backup scope"}]},
+            {"criterion_id":1,"requirements":[{"id":"cases","marker":"[TEST_CASES]","description":"Test cases"}]},
+            {"criterion_id":2,"requirements":[{"id":"record","marker":"[APPROVAL_RECORD]","description":"Approval record"}]}
+        ]}
+        task=validate_task(raw)
+        draft="\n".join(req["marker"]+" "+req["description"]+" with a concrete plan and NOT_RUN status."
+                        for item in task["review_rubric"] for req in item["requirements"])
+        class RubricBackend:
+            name="rubric-fixture"
+            identity={"backend":"rubric-fixture"}
+            def call(self,role,payload):
+                if role=="executor":
+                    return {"draft":draft},{"model":"fixture","input_tokens":1,"output_tokens":1}
+                if role in {"security","tester","evaluator"}:
+                    checks=[]
+                    for item in task["review_rubric"]:
+                        req=item["requirements"][0]
+                        line=next(x for x in draft.splitlines() if req["marker"] in x)
+                        checks.append({"id":item["criterion_id"],"passed":True,"reason":"Exact marked line reviewed.",
+                                       "evidence":[{"requirement_id":req["id"],"quote":line}]})
+                    return {"checks":checks,"critical":[],"feedback":"Fixture only."},{"model":"fixture","input_tokens":1,"output_tokens":1}
+                raise AssertionError(role)
+        engine=DynamicEngine(self.store,RubricBackend())
+        rid=engine.create(task,"single")
+        result=engine.execute(rid)
+        self.assertEqual((result["status"],result["gate"]["score"]),("PENDING_APPROVAL",100))
+        self.assertEqual(engine.execute(rid),result)
