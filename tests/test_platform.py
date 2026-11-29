@@ -142,4 +142,45 @@ class PlatformTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()): self.assertEqual(main(["stage",str(path),str(self.root/"staged"),"--digest",d]),0)
         self.assertTrue((self.root/"staged/src/main.py").is_file())
 
+
+    def test_reviewer_prompts_are_distinct_and_evidence_bound(self):
+        task=TASK|{"criteria":["Backup","Tests","Approval"],"language":"ar"}
+        review={"checks":[{"id":i,"passed":False,"reason":"Draft excerpt: missing"} for i in range(3)],"critical":[],"feedback":"Review fixture"}
+        response={"done":True,"message":{"content":json.dumps(review,ensure_ascii=False)}}
+        payload={"task":task,"dependencies":{"executor":{"draft":"قائمة تحقق تجريبية"},"security":review,"tester":review}}
+        prompts={}
+        for role in ("security","tester","evaluator"):
+            with self.subTest(role=role),patch("factory.platform.providers.request",return_value=response) as call:
+                Router("ollama/local").call(role,payload)
+                prompts[role]=call.call_args.args[2]["messages"][0]["content"]
+        self.assertEqual(len(set(prompts.values())),3)
+        self.assertIn("short exact quotation",prompts["security"])
+        self.assertIn("NOT_RUN",prompts["tester"])
+        self.assertIn("do not copy or paraphrase",prompts["evaluator"].lower())
+        self.assertIn("document completeness from release readiness",prompts["evaluator"].lower())
+
+    def test_dynamic_rubric_review_prompt_and_schema(self):
+        task=TASK|{"criteria":["Backup"],"review_rubric":[
+            {"criterion_id":0,"requirements":[{"id":"scope","marker":"[BACKUP_SCOPE]","description":"Database, application files, storage and uploads","required_fields":["scope","evidence"]}]}
+        ]}
+        review={"checks":[{"id":0,"passed":False,"reason":"Missing coverage.",
+                           "evidence":[{"requirement_id":"scope","quote":""}]}],
+                "critical":[],"feedback":"Add the missing details."}
+        response={"done":True,"message":{"content":json.dumps(review)}}
+        payload={"task":task,"review_contract":"evidence-v1",
+                 "dependencies":{"executor":{"draft":"[BACKUP_SCOPE] Database and storage are included."}}}
+        for role in ("security","tester","evaluator"):
+            with self.subTest(role=role),patch("factory.platform.providers.request",return_value=response) as call:
+                Router("ollama/local").call(role,payload)
+                data=call.call_args.args[2]
+                prompt=data["messages"][0]["content"]
+                schema=data["format"]
+                self.assertIn("[BACKUP_SCOPE]",prompt)
+                self.assertIn("exact marker ID",prompt)
+                self.assertIn("verbatim quote",prompt)
+                self.assertIn("non-empty value",prompt)
+                self.assertIn("required_fields",prompt)
+                self.assertIn("evidence",schema["properties"]["checks"]["items"]["properties"])
+                self.assertIn("requirement_id",schema["properties"]["checks"]["items"]["properties"]["evidence"]["items"]["properties"])
+
 if __name__=="__main__": unittest.main()

@@ -1,5 +1,6 @@
 """Role contracts, dynamic team construction, and reusable skill export."""
 from dataclasses import dataclass
+import re
 from factory.engine import require, clean_text
 
 @dataclass(frozen=True)
@@ -42,7 +43,7 @@ def role_skill(name):
 
 def validate_task(raw):
     require(isinstance(raw, dict), "Task must be an object")
-    require(set(raw) <= {"goal","criteria","context","language","sources"}, "Unknown task field")
+    require(set(raw) <= {"goal","criteria","context","language","sources","review_rubric"}, "Unknown task field")
     require({"goal","criteria","context","language"} <= set(raw), "Missing task fields")
     from factory.engine import validate_task as old_validate
     task = old_validate({k: raw[k] for k in ("goal","criteria","context","language")})
@@ -58,4 +59,39 @@ def validate_task(raw):
         clean_text(source["text"], 12000)
         total += len(source["text"])
     require(total <= 32000, "Source text budget exceeded")
-    return {**task, "sources": sources}
+    result = {**task, "sources": sources}
+    if "review_rubric" in raw:
+        rubric = raw["review_rubric"]
+        require(isinstance(rubric, list) and len(rubric) == len(task["criteria"]), "Review rubric must define every criterion in order")
+        marker_ids = set()
+        total_requirements = 0
+        validated = []
+        for index, item in enumerate(rubric):
+            require(isinstance(item, dict) and set(item) == {"criterion_id", "requirements"}, "Invalid review rubric item")
+            require(type(item["criterion_id"]) is int and item["criterion_id"] == index, "Review rubric criterion IDs must be zero-based and ordered")
+            requirements = item["requirements"]
+            require(isinstance(requirements, list) and 1 <= len(requirements) <= 12, "Each rubric criterion needs 1–12 atomic requirements")
+            seen_ids = set()
+            checked = []
+            for requirement in requirements:
+                require(isinstance(requirement, dict) and set(requirement) in ({"id", "marker", "description"}, {"id", "marker", "description", "required_fields"}), "Invalid rubric requirement")
+                rid = requirement["id"]
+                marker = requirement["marker"]
+                require(isinstance(rid, str) and re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", rid) and rid not in seen_ids, "Invalid or duplicate rubric requirement ID")
+                require(isinstance(marker, str) and re.fullmatch(r"\[[A-Z][A-Z0-9_]{2,50}\]", marker) and marker not in marker_ids, "Invalid or duplicate rubric marker")
+                description = clean_text(requirement["description"], 500)
+                fields = requirement.get("required_fields", [])
+                require(isinstance(fields, list) and len(fields) <= 8, "Invalid rubric required fields")
+                checked_fields = []
+                for field in fields:
+                    require(isinstance(field, str) and re.fullmatch(r"[^\r\n:：|]{2,40}", field.strip()), "Invalid rubric field label")
+                    label = clean_text(field, 40)
+                    require(label not in checked_fields, "Duplicate rubric field label")
+                    checked_fields.append(label)
+                seen_ids.add(rid); marker_ids.add(marker)
+                checked.append({"id": rid, "marker": marker, "description": description, "required_fields": checked_fields})
+            total_requirements += len(checked)
+            validated.append({"criterion_id": index, "requirements": checked})
+        require(total_requirements <= 24, "Review rubric is too large")
+        result["review_rubric"] = validated
+    return result
