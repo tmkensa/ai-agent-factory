@@ -1,4 +1,4 @@
-"""End-to-end fixture checks; no external APIs, real model inference or Docker."""
+""""End-to-end fixture checks; no external APIs, real model inference or Docker."""
 import json, sqlite3, tempfile, subprocess, sys, time, threading
 from contextlib import closing
 from pathlib import Path
@@ -72,7 +72,14 @@ with tempfile.TemporaryDirectory() as directory:
             res=cli('approve',rr['id'],'--digest',rr['draft_digest'],'--output',d/'approved.md'); assert res['status']=='EXPORTED'
             cli('remember',note,'--embedding-model','fixture'); assert len(cli('recall','backup','--embedding-model','fixture'))==1
             print('PASS: actual loopback HTTP model transport through full custom-agent pipeline (8 fixture calls), human approval/export and embedding retrieval.')
-            dynamic=cli('--route','ollama/fixture','--role-route','agent:backup=ollama/fixture-backup','run','examples/architecture.ar.json','--team','examples/team-checklist.json','--calls',18)
+            # This smoke test targets dynamic DAG mechanics and routing, not semantic rubric evidence.
+            # The evidence-v1 rubric is covered by focused unit tests; this deterministic fixture
+            # intentionally emits generic specialist text and must not be treated as rubric evidence.
+            dynamic_task=json.loads(Path('examples/architecture.ar.json').read_text(encoding='utf-8'))
+            dynamic_task.pop('review_rubric',None)
+            dynamic_task_path=d/'architecture-dynamic-smoke.json'
+            dynamic_task_path.write_text(json.dumps(dynamic_task,ensure_ascii=False),encoding='utf-8')
+            dynamic=cli('--route','ollama/fixture','--role-route','agent:backup=ollama/fixture-backup','run',dynamic_task_path,'--team','examples/team-checklist.json','--calls',18)
             assert dynamic['status']=='PENDING_APPROVAL' and dynamic['calls']==7 and len(dynamic['artifact_versions'])==7
             assert dynamic['owners']==['backup','tests','approval']
             assert cli('show',dynamic['id'])['version']==4
