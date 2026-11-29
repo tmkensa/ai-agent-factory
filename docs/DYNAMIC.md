@@ -40,7 +40,7 @@ The local `tests/smoke_platform.py` fixture temporarily binds port `11434`; do n
 
 ## Evidence-bound rubric gate
 
-A task may include an operator-authored `review_rubric` with one ordered entry per criterion. Each atomic requirement has a stable `id`, a unique literal `marker` such as `[BACKUP_SCOPE]`, and a description. Keep rubric markers unique across the task. The Laravel example defines 15 atomic requirements.
+A task may include an operator-authored `review_rubric` with one ordered entry per criterion. Each atomic requirement has a stable `id`, a unique literal `marker` such as `[BACKUP_SCOPE]`, a description, and optional `required_fields` labels. When labels are defined, the draft must include each literal `label: non-empty value` on the same marked line, separated by `|`. Keep rubric markers unique across the task. The Laravel example defines 15 atomic requirements.
 
 When a rubric is present, the executor and assigned specialists must place every marker exactly once on its own draft line and follow it with meaningful content. Security, tester and evaluator must each return one evidence quotation per requirement. The runtime checks deterministically that every marker appears exactly once, its line has content, and each quotation is a verbatim substring of that same marked line and includes its marker. Missing markers, missing evidence or copied text from another line fail the gate and route repair to the criterion owner.
 
