@@ -55,7 +55,7 @@ def validate_dynamic(s,rid):
             cursor+=1
         if rnd<len(reviews):
             require(set(active)==set(graph),"Review missing required outputs")
-            current=review_record(rnd,active,artifacts,plan)
+            current=review_record(rnd,active,artifacts,plan,task)
             require(reviews[rnd]==current,"Dynamic review history mismatch")
             if rnd<s["round"]:
                 require(not current["gate"]["passed"] and rnd<s["revisions"],"Invalid repair after terminal review")
